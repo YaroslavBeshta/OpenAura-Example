@@ -1,7 +1,9 @@
 /**
  * Bootstraps OpenAura RBAC for AuraBooks and writes local id mappings.
  *
- * Prerequisites: OpenAura running (docker compose up -d) with BOOTSTRAP_ADMIN_API_KEY set.
+ * Prerequisites: a running OpenAura instance
+ * (https://github.com/YaroslavBeshta/OpenAura) with an admin API key set
+ * as OPENAURA_ADMIN_API_KEY in this project's .env.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -65,7 +67,8 @@ async function waitForOpenAura(attempts = 30) {
     }
   }
   throw new Error(
-    `OpenAura not reachable at ${config.openaura.url}. Start it with: docker compose up -d`,
+    `OpenAura not reachable at ${config.openaura.url}. ` +
+      `Start OpenAura first: https://github.com/YaroslavBeshta/OpenAura`,
   );
 }
 

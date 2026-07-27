@@ -14,6 +14,29 @@ AuraBooks calls that check (`POST /access/check`) from the API before create / u
 
 ---
 
+## Prerequisite: OpenAura
+
+This repo does **not** run OpenAura for you. Start [OpenAura](https://github.com/YaroslavBeshta/OpenAura) separately first (its own Postgres, migrations, and API).
+
+From the OpenAura repository:
+
+```bash
+cp .env.example .env
+# Set BOOTSTRAP_ADMIN_API_KEY in that .env, then:
+docker compose up --build
+```
+
+Confirm it is up (default port **8080**):
+
+```bash
+curl -s http://localhost:8080/healthz
+# {"status":"ok"}
+```
+
+Put the same admin key into this project's `.env` as `OPENAURA_ADMIN_API_KEY`, and set `OPENAURA_URL` if OpenAura is not on `http://localhost:8080`.
+
+---
+
 ## What the orange controls mean
 
 For demoware clarity, the UI **does not hide** actions the current role cannot perform. Every invoice action stays on screen so you can compare roles side by side.
@@ -78,25 +101,13 @@ Invoice workflow (separate from RBAC):
 
 ## Quick start
 
-### 1. Start OpenAura
+With OpenAura already running:
 
 ```bash
 cp .env.example .env
-docker compose up -d --build
-```
+# Match OPENAURA_ADMIN_API_KEY to OpenAura's BOOTSTRAP_ADMIN_API_KEY
+# Adjust OPENAURA_URL if needed
 
-Wait until health is OK:
-
-```bash
-curl -s http://localhost:8081/healthz
-# {"status":"ok"}
-```
-
-Compose maps OpenAura to **8081** and Postgres to **5433** on the host (avoids clashing with another stack on 8080/5432).
-
-### 2. Install, seed, run AuraBooks
-
-```bash
 npm install
 npm run seed          # creates OpenAura app, roles, permissions, demo users
 npm run dev:api       # http://localhost:3001
@@ -104,6 +115,8 @@ npm run dev:web       # http://localhost:5173
 ```
 
 `npm run seed` writes `OPENAURA_APP_API_KEY` into `.env`.
+
+Invoice rows live in a local **SQLite** file (`DATABASE_PATH`, default `./data/aurabooks.db`). That database is only for AuraBooks app data — authorization state lives in OpenAura.
 
 ---
 
@@ -124,12 +137,11 @@ Browser (React)  →  AuraBooks API (Express)  →  OpenAura (access/check)
 ## Project layout
 
 ```
-apps/api                 Express API, OpenAura client, seed script
-apps/web                 React demoware UI (orange = no access)
-packages/shared          Shared roles, actions, types
-docs/images/             Screenshots used in this README
-docker-compose.yml       OpenAura + Postgres + Flyway
-openaura-migrations/     Vendored OpenAura SQL for Flyway
+apps/api            Express API, OpenAura client, seed script
+apps/web            React demoware UI (orange = no access)
+packages/shared     Shared roles, actions, types
+data/               Local SQLite DB for invoices (gitignored *.db)
+docs/images/        Screenshots used in this README
 ```
 
 ---
@@ -140,9 +152,10 @@ See `.env.example`. Important variables:
 
 | Variable | Purpose |
 |---|---|
-| `OPENAURA_URL` | OpenAura base URL (default `http://localhost:8081`) |
-| `OPENAURA_ADMIN_API_KEY` | Bootstrap admin key (seed creates the app) |
+| `OPENAURA_URL` | Running OpenAura base URL (default `http://localhost:8080`) |
+| `OPENAURA_ADMIN_API_KEY` | Admin key on that OpenAura instance (seed creates the app) |
 | `OPENAURA_APP_API_KEY` | App key used for access checks (set by seed) |
+| `DATABASE_PATH` | AuraBooks SQLite file for invoices |
 | `JWT_SECRET` | Signs AuraBooks demo sessions |
 
 ---
