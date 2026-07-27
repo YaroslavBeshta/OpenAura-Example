@@ -1,0 +1,57 @@
+# Starts OpenAura + Postgres + Flyway migrations. AuraBooks API/web run via npm.
+#
+#   cp .env.example .env
+#   docker compose up -d --build
+#   npm install && npm run seed
+#   npm run dev:api   # terminal 1
+#   npm run dev:web   # terminal 2
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-openaura}
+    ports:
+      # Host 5433 avoids clashes with a local Postgres on 5432.
+      # OpenAura reaches Postgres on the compose network as postgres:5432.
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - openaura_pgdata:/var/lib/postgresql
+
+  migrate:
+    image: flyway/flyway:11-alpine
+    command: >
+      -url=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-openaura}
+      -user=${POSTGRES_USER:-postgres}
+      -password=${POSTGRES_PASSWORD:-postgres}
+      -connectRetries=60
+      migrate
+    volumes:
+      - ./openaura-migrations:/flyway/sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  openaura:
+    build:
+      context: https://github.com/YaroslavBeshta/OpenAura.git#main
+    environment:
+      HTTP_ADDR: ${HTTP_ADDR:-:8080}
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-openaura}?sslmode=disable
+      BOOTSTRAP_ADMIN_API_KEY: ${BOOTSTRAP_ADMIN_API_KEY:-oa_admin_dev_bootstrap_change_me}
+    ports:
+      # 8081 avoids clashing with another OpenAura on 8080.
+      - "8081:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  openaura_pgdata:
